@@ -1,0 +1,142 @@
+#include <ESP32Servo.h>
+
+#define TRIG_PIN 3
+#define ECHO_PIN 2
+#define SOIL_PIN 1
+#define SERVO_PIN 0
+
+
+#define DETECTION_DISTANCE 10
+#define MOISTURE_THRESHOLD 3800
+
+
+#define WET_POSITION 0
+#define DRY_POSITION 180
+#define HOME_POSITION 90
+
+
+Servo myServo;
+
+
+bool processing = false;
+
+
+void setup() {
+  Serial.begin(115200);
+
+  pinMode(TRIG_PIN, OUTPUT);
+  pinMode(ECHO_PIN, INPUT);
+
+  analogReadResolution(12);
+  analogSetPinAttenuation(SOIL_PIN, ADC_11db);
+
+  myServo.setPeriodHertz(50);
+  myServo.attach(SERVO_PIN, 500, 2400);
+  myServo.write(HOME_POSITION);
+
+
+  Serial.println("Smart Waste Segregation System Started");
+  delay(1000);
+}
+
+
+float getDistance() {
+  digitalWrite(TRIG_PIN, LOW);
+  delayMicroseconds(2);
+
+
+  digitalWrite(TRIG_PIN, HIGH);
+  delayMicroseconds(10);
+
+
+  digitalWrite(TRIG_PIN, LOW);
+
+
+  unsigned long duration = pulseIn(ECHO_PIN, HIGH, 30000);
+
+
+  if (duration == 0) {
+    return -1;
+  }
+
+
+  return duration * 0.0343 / 2;
+}
+
+
+int getMoisture() {
+  long total = 0;
+
+
+  for (int i = 0; i < 20; i++) {
+    total += analogRead(SOIL_PIN);
+    delay(50);
+  }
+
+
+  return total / 20;
+}
+
+
+void loop() {
+
+
+  float distance = getDistance();
+
+
+  if (distance > 0 && distance <= DETECTION_DISTANCE
+      && !processing) {
+
+
+    processing = true;
+
+
+    Serial.println("\nWaste detected!");
+
+
+    delay(1000);
+
+
+    int moisture = getMoisture();
+
+
+    Serial.print("Moisture reading: ");
+    Serial.println(moisture);
+
+
+    if (moisture < MOISTURE_THRESHOLD) {
+
+
+      Serial.println("Classification: WET");
+
+
+      myServo.write(WET_POSITION);
+
+
+    } else {
+
+
+      Serial.println("Classification: DRY");
+
+
+      myServo.write(DRY_POSITION);
+    }
+
+
+    delay(1500);
+
+
+    myServo.write(HOME_POSITION);
+
+
+    Serial.println("Ready for next waste.");
+
+    delay(2000);
+
+
+    processing = false;
+  }
+
+
+  delay(100);
+}
